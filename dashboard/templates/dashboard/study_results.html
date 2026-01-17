@@ -1,0 +1,107 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Study Results</title>
+  <style>
+    body { font-family: system-ui, Arial; margin: 24px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+    .big { font-size: 28px; font-weight: 700; margin: 8px 0; }
+    .small { font-size: 13px; color: #666; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+    code { background: #f6f6f6; padding: 2px 6px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Study Results (ML On vs ML Off)</h1>
+  <p class="small">
+    <a href="{% url 'teacher_inbox' %}">← Back to inbox</a> |
+    <a href="{% url 'teacher_summary' %}">Summary</a>
+  </p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>ML On</h2>
+      <div class="big">
+        {% if on.avg_time_sec %}{{ on.avg_time_sec|floatformat:1 }}s{% else %}—{% endif %}
+      </div>
+      <div class="small">Average time-to-decision</div>
+
+      <table>
+        <tr><th>Total</th><td>{{ on.total }}</td></tr>
+        <tr><th>Completed</th><td>{{ on.completed }}</td></tr>
+        <tr><th>Completion rate</th><td>{{ on.completion_rate|floatformat:2 }}</td></tr>
+        <tr><th>Accepted</th><td>{{ on.accepted }}</td></tr>
+        <tr><th>Corrected</th><td>{{ on.corrected }}</td></tr>
+        <tr><th>Unclear</th><td>{{ on.unclear }}</td></tr>
+        <tr><th>Accuracy (labeled subset)</th>
+          <td>{% if on.accuracy != None %}{{ on.accuracy|floatformat:2 }}{% else %}—{% endif %}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>ML Off</h2>
+      <div class="big">
+        {% if off.avg_time_sec %}{{ off.avg_time_sec|floatformat:1 }}s{% else %}—{% endif %}
+      </div>
+      <div class="small">Average time-to-decision</div>
+
+      <table>
+        <tr><th>Total</th><td>{{ off.total }}</td></tr>
+        <tr><th>Completed</th><td>{{ off.completed }}</td></tr>
+        <tr><th>Completion rate</th><td>{{ off.completion_rate|floatformat:2 }}</td></tr>
+        <tr><th>Accepted</th><td>{{ off.accepted }}</td></tr>
+        <tr><th>Corrected</th><td>{{ off.corrected }}</td></tr>
+        <tr><th>Unclear</th><td>{{ off.unclear }}</td></tr>
+        <tr><th>Accuracy (labeled subset)</th>
+          <td>{% if off.accuracy != None %}{{ off.accuracy|floatformat:2 }}{% else %}—{% endif %}</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  {% if uncertainty %}
+    <div class="card" style="margin-top:16px;">
+      <h3>Uncertainty effects (ML On only)</h3>
+      <p class="small">Do teachers correct the model more when it's uncertain?</p>
+
+      <table>
+        <tr>
+          <th>Group</th>
+          <th>N</th>
+          <th>Accepted</th>
+          <th>Corrected</th>
+          <th>Unclear</th>
+        </tr>
+        <tr>
+          <td><b>Uncertain</b></td>
+          <td>{{ uncertainty.uncertain.n }}</td>
+          <td>{{ uncertainty.uncertain.accepted }}</td>
+          <td>{{ uncertainty.uncertain.corrected }}</td>
+          <td>{{ uncertainty.uncertain.unclear }}</td>
+        </tr>
+        <tr>
+          <td><b>Confident</b></td>
+          <td>{{ uncertainty.confident.n }}</td>
+          <td>{{ uncertainty.confident.accepted }}</td>
+          <td>{{ uncertainty.confident.corrected }}</td>
+          <td>{{ uncertainty.confident.unclear }}</td>
+        </tr>
+      </table>
+    </div>
+  {% endif %}
+
+  <div class="card" style="margin-top:16px;">
+    <h3>Interpretation notes (for your report)</h3>
+    <ul>
+      <li>If <code>ML On</code> has lower time-to-decision, it suggests the system reduces teacher effort.</li>
+      <li>If <code>Corrected</code> is high, it suggests the model needs better features or more labels (good discussion point).</li>
+      <li>If accuracy differs by condition, discuss how hiding predictions changes labeling behavior (trust / anchoring effects).</li>
+      <li>If <code>Uncertain</code> items are corrected more often than <code>Confident</code>, uncertainty signaling may help calibrate trust.</li>
+    </ul>
+  </div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!-- dashboard/templates/dashboard/submission_detail.html -->
+
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Submission #{{ s.id }}</title>
+  <style>
+    body { font-family: system-ui, Arial; margin: 24px; }
+    pre { background:#f6f6f6; padding:12px; border-radius:10px; overflow-x:auto; }
+    .pill { padding: 2px 10px; border-radius: 999px; border: 1px solid #ccc; font-size: 12px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+    button, select { padding: 8px 10px; border-radius: 10px; border:1px solid #bbb; background:white; }
+    .small { font-size: 13px; color: #666; }
+  </style>
+</head>
+<body>
+  <p><a href="{% url 'teacher_inbox' %}">← Back to inbox</a></p>
+
+  <h2>Submission #{{ s.id }}</h2>
+
+  <p>
+    <span class="pill">Condition: {{ s.study_condition }}</span>
+    <span class="pill">Status: {{ s.teacher_action }}</span>
+
+    <span class="pill">
+      Pred:
+      {% if s.study_condition == "ml_off" %}
+        (hidden)
+      {% else %}
+        {% if s.predicted_label %}
+          {{ s.predicted_label.title }} ({{ s.predicted_confidence|floatformat:2 }})
+        {% else %}
+          —
+        {% endif %}
+      {% endif %}
+    </span>
+
+    <span class="pill">True: {% if s.true_label %}{{ s.true_label.title }}{% else %}—{% endif %}</span>
+
+    {% if s.study_condition != "ml_off" and s.predicted_confidence != None %}
+      {% if s.is_uncertain %}
+        <span class="pill" style="border-color:#f0b; font-weight:600;">⚠️ Uncertain</span>
+      {% else %}
+        <span class="pill" style="border-color:#0a0; font-weight:600;">Confident</span>
+      {% endif %}
+    {% endif %}
+  </p>
+
+  {% if s.study_condition != "ml_off" and s.predicted_confidence != None and s.is_uncertain %}
+    <div style="padding:10px 12px; border-radius:10px; border:1px solid #f0b; margin:12px 0;">
+      ⚠️ <b>Model unsure</b> (confidence {{ s.predicted_confidence|floatformat:2 }}).
+      Use your judgment—this prediction may be wrong.
+    </div>
+  {% endif %}
+
+  <pre><code>{{ s.code }}</code></pre>
+
+  <div class="row">
+    <form method="post" action="{% url 'set_action' s.id %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="accepted" />
+      <button type="submit">✅ Accept</button>
+    </form>
+
+    <form method="post" action="{% url 'set_action' s.id %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="unclear" />
+      <button type="submit">⚠️ Unclear</button>
+    </form>
+
+    <form method="post" action="{% url 'set_action' s.id %}">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="corrected" />
+      <select name="label_id" required>
+        <option value="" selected disabled>Correct label…</option>
+        {% for l in labels %}
+          <option value="{{ l.id }}">{{ l.title }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">✏️ Save correction</button>
+    </form>
+  </div>
+
+  {% if s.study_condition != "ml_off" and s.predicted_explanation %}
+    <h3 style="margin-top:18px;">Why this prediction?</h3>
+    <ul>
+      {% for item in s.predicted_explanation %}
+        <li>
+          {{ item.human }}
+          {% if item.contribution %}
+            <span class="small">(score {{ item.contribution|floatformat:3 }})</span>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if s.counterfactual and s.study_condition != "ml_off" %}
+    <div style="margin-top:16px; padding:12px; border:1px dashed #aaa; border-radius:12px;">
+      <h3>What if…</h3>
+      <p>{{ s.counterfactual.description }}</p>
+      <p class="small"><b>Example:</b> {{ s.counterfactual.example }}</p>
+      <p class="small" style="color:#666;">
+        This suggestion reflects how the model interprets the code and may not always be correct.
+      </p>
+    </div>
+  {% endif %}
+</body>
+</html>

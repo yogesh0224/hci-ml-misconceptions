@@ -1,0 +1,129 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Teacher Inbox</title>
+  <style>
+    body { font-family: system-ui, Arial; margin: 24px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    pre { background: #f6f6f6; padding: 12px; border-radius: 10px; overflow-x: auto; }
+    .meta { color: #555; font-size: 14px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+    .pill { padding: 2px 10px; border-radius: 999px; border: 1px solid #ccc; font-size: 12px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    button { padding: 8px 10px; border-radius: 10px; border: 1px solid #bbb; background: white; cursor: pointer; }
+    select { padding: 8px 10px; border-radius: 10px; border: 1px solid #bbb; }
+    .small { font-size: 12px; color: #666; margin-top: 6px; }
+    a { text-decoration: none; }
+    .msg { padding:10px 12px; border-radius:10px; margin-bottom:8px; border:1px solid #ddd; }
+  </style>
+</head>
+<body>
+
+  {% if messages %}
+    <div style="margin-bottom:16px;">
+      {% for message in messages %}
+        <div class="msg">{{ message }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <h1>Teacher Inbox</h1>
+
+  <form method="post" action="{% url 'run_predictions' %}" style="display:inline-block; margin: 12px 8px 18px 0;">
+    {% csrf_token %}
+    <button type="submit">⚙️ Run baseline predictions</button>
+  </form>
+
+  <form method="post" action="{% url 'train_model_view' %}" style="display:inline-block; margin: 12px 8px 18px 0;">
+    {% csrf_token %}
+    <button type="submit">🧠 Train ML model</button>
+  </form>
+
+  <form method="post" action="{% url 'predict_with_model_view' %}" style="display:inline-block; margin: 12px 8px 18px 0;">
+    {% csrf_token %}
+    <button type="submit">🎯 Predict (ML model)</button>
+  </form>
+
+  <p class="small" style="margin-top:0;">
+    <a href="{% url 'teacher_summary' %}">📊 View summary</a> |
+    <a href="{% url 'study_results' %}">🧪 View study results</a>
+  </p>
+
+  <p class="small">
+    Study filter:
+    <a href="{% url 'teacher_inbox' %}?condition=all">All</a> |
+    <a href="{% url 'teacher_inbox' %}?condition=ml_on">ML On</a> |
+    <a href="{% url 'teacher_inbox' %}?condition=ml_off">ML Off</a>
+    {% if condition %}<span class="pill">Showing: {{ condition }}</span>{% endif %}
+  </p>
+
+  {% for s in submissions %}
+    <div class="card">
+      <div class="meta">
+        <span class="pill"><a href="{% url 'submission_detail' s.id %}">#{{ s.id }}</a></span>
+        <span class="pill">Condition: {{ s.study_condition }}</span>
+        <span class="pill">Status: {{ s.teacher_action }}</span>
+
+        <span class="pill">
+          Pred:
+          {% if s.study_condition == "ml_off" %}
+            (hidden)
+          {% else %}
+            {% if s.predicted_label %}
+              {{ s.predicted_label.title }} ({{ s.predicted_confidence|floatformat:2 }})
+            {% else %}
+              —
+            {% endif %}
+          {% endif %}
+        </span>
+
+        <span class="pill">True: {% if s.true_label %}{{ s.true_label.title }}{% else %}—{% endif %}</span>
+
+        {% if s.study_condition != "ml_off" and s.predicted_confidence != None %}
+          {% if s.is_uncertain %}
+            <span class="pill" style="border-color:#f0b; font-weight:600;">⚠️ Uncertain</span>
+          {% else %}
+            <span class="pill" style="border-color:#0a0; font-weight:600;">Confident</span>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      <pre><code>{{ s.code }}</code></pre>
+
+      {% if s.study_condition != "ml_off" and s.predicted_explanation and not s.is_uncertain %}
+        <div class="small">Why: {{ s.predicted_explanation.0.human }}</div>
+      {% elif s.study_condition != "ml_off" and s.is_uncertain %}
+        <div class="small">Why: Model unsure — open details for context.</div>
+      {% endif %}
+
+      <div class="row">
+        <form method="post" action="{% url 'set_action' s.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="accepted" />
+          <button type="submit">✅ Accept</button>
+        </form>
+
+        <form method="post" action="{% url 'set_action' s.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="unclear" />
+          <button type="submit">⚠️ Unclear</button>
+        </form>
+
+        <form method="post" action="{% url 'set_action' s.id %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="corrected" />
+          <select name="label_id" required>
+            <option value="" selected disabled>Correct label…</option>
+            {% for l in labels %}
+              <option value="{{ l.id }}">{{ l.title }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit">✏️ Save correction</button>
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <p>No submissions yet.</p>
+  {% endfor %}
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Teacher Summary</title>
+  <style>
+    body { font-family: system-ui, Arial; margin: 24px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; }
+    .small { font-size: 13px; color: #666; }
+    a { text-decoration: none; }
+    code { background: #f6f6f6; padding: 2px 6px; border-radius: 6px; }
+    h3 { margin-top: 0; }
+  </style>
+</head>
+
+<body>
+  <h1>Teacher Summary</h1>
+  <p class="small">
+    <a href="{% url 'teacher_inbox' %}">← Back to inbox</a> |
+    <a href="{% url 'study_results' %}">🧪 View study results</a>
+  </p>
+
+  <!-- ================= OVERVIEW ================= -->
+  <div class="grid">
+    <div class="card">
+      <h3>Overview</h3>
+      <p>Total submissions: <b>{{ total }}</b></p>
+      <p>Reviewed: <b>{{ reviewed }}</b></p>
+      <p>Accepted: <b>{{ accepted }}</b></p>
+      <p>Corrected: <b>{{ corrected }}</b></p>
+      <p>Unclear: <b>{{ unclear }}</b></p>
+    </div>
+
+    <div class="card">
+      <h3>Predicted label distribution</h3>
+      <table>
+        <tr><th>Label</th><th>Count</th></tr>
+        {% for k,v in pred_counts %}
+          <tr><td>{{ k }}</td><td>{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Teacher (true) label distribution</h3>
+      <p class="small">Appears after correcting submissions.</p>
+      <table>
+        <tr><th>Label</th><th>Count</th></tr>
+        {% for k,v in true_counts %}
+          <tr><td>{{ k }}</td><td>{{ v }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Top disagreements (Pred ≠ True)</h3>
+      <table>
+        <tr><th>ID</th><th>Predicted</th><th>True</th></tr>
+        {% for sid,pred,true in disagreements %}
+          <tr>
+            <td><code>#{{ sid }}</code></td>
+            <td>{{ pred }}</td>
+            <td><b>{{ true }}</b></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3">No disagreements yet.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </div>
+
+  <!-- ================= MODEL EVALUATION ================= -->
+  <div class="card" style="margin-top:16px;">
+    <h3>Model Evaluation (on teacher-labeled submissions)</h3>
+    <p class="small">Eval utils: {{ eval_results.version }}</p>
+
+    {% if eval_results %}
+      <p>
+        Correct: <b>{{ eval_results.correct }}</b> /
+        <b>{{ eval_results.total }}</b> |
+        Accuracy: <b>{{ eval_results.accuracy|floatformat:2 }}</b>
+      </p>
+
+      <h4>Per-class metrics</h4>
+      <table>
+        <tr>
+          <th>Label</th>
+          <th>Precision</th>
+          <th>Recall</th>
+          <th>F1</th>
+          <th>Support</th>
+        </tr>
+        {% for row in eval_results.per_class %}
+          <tr>
+            <td>{{ row.label }}</td>
+            <td>{{ row.precision|floatformat:2 }}</td>
+            <td>{{ row.recall|floatformat:2 }}</td>
+            <td>{{ row.f1|floatformat:2 }}</td>
+            <td>{{ row.support }}</td>
+          </tr>
+        {% endfor %}
+      </table>
+
+      <h4 style="margin-top:12px;">Confusion Matrix (True × Predicted)</h4>
+      <p class="small">Rows = true labels, columns = predicted labels.</p>
+
+      <table>
+        <tr>
+          <th>True \ Pred</th>
+          {% for col in eval_results.labels %}
+            <th>{{ col }}</th>
+          {% endfor %}
+        </tr>
+
+        {% for true_label, row in eval_results.confusion_table %}
+          <tr>
+            <th>{{ true_label }}</th>
+            {% for cell in row %}
+              <td>{{ cell }}</td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+      </table>
+    {% else %}
+      <p>No teacher-labeled submissions yet. Correct some items to evaluate.</p>
+    {% endif %}
+  </div>
+
+  <!-- ================= CONFUSION STYLE BREAKDOWN ================= -->
+  <div class="card" style="margin-top:16px;">
+    <h3>Confusion-style breakdown (Pred → True)</h3>
+    <p class="small">
+      Useful for writing the “model failure modes” section.
+    </p>
+
+    {% if confusion %}
+      {% for pred, true_counter in confusion.items %}
+        <h4 style="margin-top:14px;">Predicted: {{ pred }}</h4>
+        <table>
+          <tr><th>True label</th><th>Count</th></tr>
+          {% for true_label, cnt in true_counter.items %}
+            <tr><td>{{ true_label }}</td><td>{{ cnt }}</td></tr>
+          {% endfor %}
+        </table>
+      {% endfor %}
+    {% else %}
+      <p>No teacher labels yet.</p>
+    {% endif %}
+  </div>
+
+</body>
+</html>
